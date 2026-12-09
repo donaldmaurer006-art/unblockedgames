@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grid Viper</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0f172a; color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      user-select: none;
+    }
+    .hud {
+      width: min(560px, 92vw);
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 12px; font-size: 14px; font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .hud-group { display: flex; gap: 18px; align-items: center; }
+    .label { color: #94a3b8; font-weight: 500; margin-right: 4px; }
+    .btn-sm {
+      background: #1e293b; color: #e2e8f0; border: 1px solid #334155;
+      padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: background 0.15s;
+    }
+    .btn-sm:hover { background: #334155; }
+    .stage {
+      position: relative;
+      width: min(560px, 92vw, 76vh);
+      height: min(560px, 92vw, 76vh);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #131c2e;
+    }
+    canvas { width: 100%; height: 100%; display: block; }
+    .overlay {
+      position: absolute; inset: 0;
+      background: rgba(15, 23, 42, 0.86);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 24px; gap: 14px;
+    }
+    .overlay.hidden { display: none; }
+    .overlay h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+    .overlay p { color: #94a3b8; font-size: 14px; max-width: 300px; line-height: 1.5; }
+    .btn-primary {
+      background: #f59e0b; color: #0f172a; border: none;
+      padding: 10px 24px; border-radius: 8px; font-size: 14px; font-weight: 700;
+      cursor: pointer; transition: transform 0.12s, background 0.15s;
+    }
+    .btn-primary:hover { background: #fbbf24; }
+    .btn-primary:active { transform: scale(0.97); }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="hud-group">
+      <div><span class="label">Score</span><span id="score">0</span></div>
+      <div><span class="label">Best</span><span id="best">0</span></div>
+    </div>
+    <div class="hud-group">
+      <button id="wallToggle" class="btn-sm" type="button">Walls: Solid</button>
+      <button id="pauseBtn" class="btn-sm" type="button">Pause</button>
+    </div>
+  </div>
+  <div class="stage">
+    <canvas id="board" width="560" height="560"></canvas>
+    <div id="overlay" class="overlay">
+      <h1 id="overlayTitle">Grid Viper</h1>
+      <p id="overlayDesc">Use Arrow keys or WASD to steer. Collect amber orbs to grow without hitting yourself.</p>
+      <button id="startBtn" class="btn-primary" type="button">Start Game</button>
+    </div>
+  </div>
+  <script>
+    const canvas = document.getElementById('board');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const bestEl = document.getElementById('best');
+    const overlay = document.getElementById('overlay');
+    const overlayTitle = document.getElementById('overlayTitle');
+    const overlayDesc = document.getElementById('overlayDesc');
+    const startBtn = document.getElementById('startBtn');
+    const wallToggle = document.getElementById('wallToggle');
+    const pauseBtn = document.getElementById('pauseBtn');
+
+    const GRID = 20;
+    const CELL = canvas.width / GRID;
+    let best = Number(localStorage.getItem('gv_best') || 0);
+    bestEl.textContent = best;
+
+    let snake, dir, nextDir, food, bonus, score, speed, wrapWalls = false;
+    let state = 'MENU';
+    let lastTick = 0;
+
+    function beep(freq, dur = 0.06) {
+      try {
+        const ac = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ac.createOscillator();
+        const g = ac.createGain();
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(0.05, ac.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+        o.connect(g); g.connect(ac.destination);
+        o.start(); o.stop(ac.currentTime + dur);
+      } catch {}
+    }
+
+    function spawnOrb(exclude) {
+      let pt;
+      do {
+        pt = { x: Math.floor(Math.random() * GRID), y: Math.floor(Math.random() * GRID) };
+      } while (exclude.some(s => s.x === pt.x && s.y === pt.y));
+      return pt;
+    }
+
+    function initGame() {
+      snake = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }];
+      dir = { x: 1, y: 0 };
+      nextDir = { x: 1, y: 0 };
+      score = 0;
+      speed = 115;
+      bonus = null;
+      food = spawnOrb(snake);
+      scoreEl.textContent = '0';
+      state = 'PLAYING';
+      overlay.classList.add('hidden');
+      lastTick = performance.now();
+    }
+
+    function endGame() {
+      state = 'OVER';
+      beep(160, 0.18);
+      if (score > best) {
+        best = score;
+        localStorage.setItem('gv_best', String(best));
+        bestEl.textContent = best;
+      }
+      overlayTitle.textContent = 'Game Over';
+      overlayDesc.textContent = `Final score: ${score}. Press Play Again or Space to restart.`;
+      startBtn.textContent = 'Play Again';
+      overlay.classList.remove('hidden');
+    }
+
+    function step() {
+      dir = nextDir;
+      let hx = snake[0].x + dir.x;
+      let hy = snake[0].y + dir.y;
+      if (wrapWalls) {
+        hx = (hx + GRID) % GRID;
+        hy = (hy + GRID) % GRID;
+      } else if (hx < 0 || hx >= GRID || hy < 0 || hy >= GRID) {
+        return endGame();
+      }
+      if (snake.some((seg, i) => i < snake.length - 1 && seg.x === hx && seg.y === hy)) {
+        return endGame();
+      }
+      snake.unshift({ x: hx, y: hy });
+      if (hx === food.x && hy === food.y) {
+        score += 10;
+        speed = Math.max(62, speed - 1.5);
+        beep(520, 0.05);
+        scoreEl.textContent = score;
+        food = spawnOrb(snake);
+        if (Math.random() < 0.22 && !bonus) {
+          bonus = { ...spawnOrb([...snake, food]), ttl: 45 };
+        }
+      } else if (bonus && hx === bonus.x && hy === bonus.y) {
+        score += 30;
+        beep(740, 0.08);
+        scoreEl.textContent = score;
+        bonus = null;
+      } else {
+        snake.pop();
+      }
+      if (bonus) {
+        bonus.ttl--;
+        if (bonus.ttl <= 0) bonus = null;
+      }
+    }
+
+    function draw() {
+      ctx.fillStyle = '#131c2e';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < GRID; i++) {
+        ctx.beginPath(); ctx.moveTo(i * CELL, 0); ctx.lineTo(i * CELL, canvas.height); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i * CELL); ctx.lineTo(canvas.width, i * CELL); ctx.stroke();
+      }
+      if (!snake) return;
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.arc((food.x + 0.5) * CELL, (food.y + 0.5) * CELL, CELL * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+      if (bonus) {
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc((bonus.x + 0.5) * CELL, (bonus.y + 0.5) * CELL, CELL * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      snake.forEach((seg, idx) => {
+        ctx.fillStyle = idx === 0 ? '#10b981' : idx % 2 === 0 ? '#059669' : '#34d399';
+        const pad = idx === 0 ? 2 : 3;
+        ctx.beginPath();
+        ctx.roundRect(seg.x * CELL + pad, seg.y * CELL + pad, CELL - pad * 2, CELL - pad * 2, 5);
+        ctx.fill();
+      });
+    }
+
+    function loop(now) {
+      if (state === 'PLAYING' && now - lastTick >= speed) {
+        lastTick = now;
+        step();
+      }
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+      if (k === ' ') {
+        if (state === 'MENU' || state === 'OVER') initGame();
+        else if (state === 'PLAYING') {
+          state = 'PAUSED';
+          overlayTitle.textContent = 'Paused';
+          overlayDesc.textContent = 'Press Space or Resume to continue.';
+          startBtn.textContent = 'Resume';
+          overlay.classList.remove('hidden');
+        } else if (state === 'PAUSED') {
+          state = 'PLAYING';
+          overlay.classList.add('hidden');
+          lastTick = performance.now();
+        }
+        return;
+      }
+      if (state !== 'PLAYING') return;
+      if ((k === 'arrowup' || k === 'w') && dir.y !== 1) nextDir = { x: 0, y: -1 };
+      else if ((k === 'arrowdown' || k === 's') && dir.y !== -1) nextDir = { x: 0, y: 1 };
+      else if ((k === 'arrowleft' || k === 'a') && dir.x !== 1) nextDir = { x: -1, y: 0 };
+      else if ((k === 'arrowright' || k === 'd') && dir.x !== -1) nextDir = { x: 1, y: 0 };
+    });
+
+    wallToggle.addEventListener('click', () => {
+      wrapWalls = !wrapWalls;
+      wallToggle.textContent = wrapWalls ? 'Walls: Wrap' : 'Walls: Solid';
+    });
+
+    pauseBtn.addEventListener('click', () => {
+      if (state === 'PLAYING') {
+        state = 'PAUSED';
+        overlayTitle.textContent = 'Paused';
+        overlayDesc.textContent = 'Take a breather. Click Resume when ready.';
+        startBtn.textContent = 'Resume';
+        overlay.classList.remove('hidden');
+      } else if (state === 'PAUSED') {
+        state = 'PLAYING';
+        overlay.classList.add('hidden');
+        lastTick = performance.now();
+      }
+    });
+
+    startBtn.addEventListener('click', () => {
+      if (state === 'PAUSED') {
+        state = 'PLAYING';
+        overlay.classList.add('hidden');
+        lastTick = performance.now();
+      } else {
+        initGame();
+      }
+    });
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

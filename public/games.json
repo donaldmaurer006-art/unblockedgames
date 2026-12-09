@@ -1,0 +1,90 @@
+[
+  {
+    "id": "grid-viper",
+    "title": "Grid Viper",
+    "category": "Arcade",
+    "controls": "Arrow keys or WASD · Space to pause",
+    "description": "Classic grid serpent with solid or wrap-around walls, escalating pace, and timed bonus orbs.",
+    "thumbnail": "/src/assets/images/cover_grid_viper_1796795372281.jpg",
+    "aspectRatio": "16/9",
+    "featured": true,
+    "iframe": "<iframe src=\"/games/grid-viper.html\" title=\"Grid Viper\" loading=\"lazy\" allowfullscreen></iframe>"
+  },
+  {
+    "id": "brick-breaker",
+    "title": "Brick Breaker",
+    "category": "Arcade",
+    "controls": "Mouse or A/D / Left-Right arrows",
+    "description": "Deflect the energy sphere across multi-tier brick formations with precision paddle angle control.",
+    "thumbnail": "/src/assets/images/cover_brick_breaker_1796795373414.jpg",
+    "aspectRatio": "16/9",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/brick-breaker.html\" title=\"Brick Breaker\" loading=\"lazy\" allowfullscreen></iframe>"
+  },
+  {
+    "id": "tile-2048",
+    "title": "Tile 2048",
+    "category": "Puzzle",
+    "controls": "Arrow keys, WASD, or swipe · Undo button",
+    "description": "Slide matching numbers together on a clean 4x4 grid to reach the 2048 tile and chase high scores.",
+    "thumbnail": "/src/assets/images/cover_tile_2048_1796795373653.jpg",
+    "aspectRatio": "16/9",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/tile-2048.html\" title=\"Tile 2048\" loading=\"lazy\" allowfullscreen></iframe>"
+  },
+  {
+    "id": "asteroid-drift",
+    "title": "Asteroid Drift",
+    "category": "Action",
+    "controls": "WASD or Arrows to pilot · Space to fire",
+    "description": "Inertial space vector shooter. Split drifting asteroids into smaller shards across escalating waves.",
+    "thumbnail": "/src/assets/images/cover_asteroid_drift_1796795374526.jpg",
+    "aspectRatio": "16/9",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/asteroid-drift.html\" title=\"Asteroid Drift\" loading=\"lazy\" allowfullscreen></iframe>"
+  },
+  {
+    "id": "minesweeper",
+    "title": "Minesweeper Classic",
+    "category": "Puzzle",
+    "controls": "Left-click to dig · Right-click to flag",
+    "description": "Tactical logic grid with three board sizes, safe first click, and dedicated flag-mode toggle.",
+    "thumbnail": "/src/assets/images/cover_minesweeper_1796795373331.jpg",
+    "aspectRatio": "16/9",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/minesweeper.html\" title=\"Minesweeper Classic\" loading=\"lazy\" allowfullscreen></iframe>"
+  },
+  {
+    "id": "sky-hopper",
+    "title": "Sky Hopper",
+    "category": "Action",
+    "controls": "A/D or Left/Right arrows to steer",
+    "description": "Climb upward across solid, moving, crumbling, and spring-boost ledges in an endless vertical dash.",
+    "thumbnail": "/src/assets/images/cover_sky_hopper_1796795373535.jpg",
+    "aspectRatio": "16/9",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/sky-hopper.html\" title=\"Sky Hopper\" loading=\"lazy\" allowfullscreen></iframe>"
+  },
+  {
+    "id": "hexa-defense",
+    "title": "Path Defense",
+    "category": "Strategy",
+    "controls": "Click beside the lane to build towers",
+    "description": "Place rapid cannons and slowing frost towers along the route to stop incoming waves.",
+    "thumbnail": "",
+    "aspectRatio": "16/9",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/hexa-defense.html\" title=\"Path Defense\" loading=\"lazy\" allowfullscreen></iframe>"
+  },
+  {
+    "id": "paddle-pong",
+    "title": "Paddle Pong",
+    "category": "Arcade",
+    "controls": "W/S (1P) · Up/Down arrows (2P)",
+    "description": "Fast rally table tennis with a smart solo bot or local two-player split-keyboard matches.",
+    "thumbnail": "",
+    "aspectRatio": "16/9",
+    "featured": false,
+    "iframe": "<iframe src=\"/games/paddle-pong.html\" title=\"Paddle Pong\" loading=\"lazy\" allowfullscreen></iframe>"
+  }
+]

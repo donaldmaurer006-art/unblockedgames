@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sky Hopper</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0f172a; color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      user-select: none;
+    }
+    .hud {
+      width: min(440px, 92vw); display: flex; justify-content: space-between;
+      margin-bottom: 10px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums;
+    }
+    .label { color: #94a3b8; font-weight: 500; margin-right: 4px; }
+    .stage {
+      position: relative; width: min(440px, 92vw); height: min(600px, 80vh);
+      border: 1px solid #334155; border-radius: 10px; overflow: hidden;
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+    }
+    canvas { width: 100%; height: 100%; display: block; }
+    .overlay {
+      position: absolute; inset: 0; background: rgba(15, 23, 42, 0.86);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; gap: 14px; padding: 24px;
+    }
+    .overlay.hidden { display: none; }
+    .overlay h1 { font-size: 28px; font-weight: 700; }
+    .overlay p { color: #94a3b8; font-size: 14px; max-width: 290px; line-height: 1.5; }
+    .btn {
+      background: #f59e0b; color: #0f172a; border: none;
+      padding: 10px 24px; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    .btn:hover { background: #fbbf24; }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div><span class="label">Altitude</span><span id="score">0m</span></div>
+    <div><span class="label">Best</span><span id="best">0m</span></div>
+  </div>
+  <div class="stage">
+    <canvas id="sky" width="440" height="600"></canvas>
+    <div id="overlay" class="overlay">
+      <h1 id="title">Sky Hopper</h1>
+      <p id="desc">Steer left/right with A/D or Arrow keys. Amber pads launch you skyward!</p>
+      <button id="startBtn" class="btn" type="button">Start Climbing</button>
+    </div>
+  </div>
+  <script>
+    const canvas = document.getElementById('sky');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const bestEl = document.getElementById('best');
+    const overlay = document.getElementById('overlay');
+    const titleEl = document.getElementById('title');
+    const descEl = document.getElementById('desc');
+    const startBtn = document.getElementById('startBtn');
+
+    let best = Number(localStorage.getItem('sh_best') || 0);
+    bestEl.textContent = best + 'm';
+
+    let player, platforms, score, keys = {}, state = 'MENU';
+
+    function makePlatform(y, forceSolid = false) {
+      const roll = Math.random();
+      let type = 'solid';
+      if (!forceSolid) {
+        if (roll < 0.16) type = 'boost';
+        else if (roll < 0.34) type = 'moving';
+        else if (roll < 0.48) type = 'fragile';
+      }
+      return {
+        x: 20 + Math.random() * (canvas.width - 110),
+        y, w: 74, h: 12, type,
+        vx: type === 'moving' ? (Math.random() < 0.5 ? 1.8 : -1.8) : 0,
+        broken: false
+      };
+    }
+
+    function startGame() {
+      score = 0;
+      player = { x: canvas.width / 2 - 14, y: canvas.height - 90, w: 28, h: 28, vx: 0, vy: -10.5 };
+      platforms = [{ x: canvas.width / 2 - 42, y: canvas.height - 40, w: 84, h: 12, type: 'solid', vx: 0, broken: false }];
+      for (let y = canvas.height - 110; y > -40; y -= 68) {
+        platforms.push(makePlatform(y, y > canvas.height - 200));
+      }
+      scoreEl.textContent = '0m';
+      state = 'PLAYING';
+      overlay.classList.add('hidden');
+    }
+
+    function update() {
+      if (state !== 'PLAYING') return;
+      if (keys['arrowleft'] || keys['a']) player.vx = -5.4;
+      else if (keys['arrowright'] || keys['d']) player.vx = 5.4;
+      else player.vx *= 0.82;
+
+      player.x += player.vx;
+      if (player.x + player.w < 0) player.x = canvas.width;
+      if (player.x > canvas.width) player.x = -player.w;
+
+      player.vy += 0.36;
+      player.y += player.vy;
+
+      for (const p of platforms) {
+        if (p.type === 'moving') {
+          p.x += p.vx;
+          if (p.x < 10 || p.x + p.w > canvas.width - 10) p.vx *= -1;
+        }
+        if (
+          !p.broken &&
+          player.vy > 0 &&
+          player.x + player.w - 4 > p.x &&
+          player.x + 4 < p.x + p.w &&
+          player.y + player.h >= p.y &&
+          player.y + player.h <= p.y + p.h + 10
+        ) {
+          if (p.type === 'fragile') {
+            p.broken = true;
+          } else {
+            player.vy = p.type === 'boost' ? -15.5 : -10.8;
+          }
+        }
+      }
+
+      if (player.y < canvas.height * 0.42) {
+        const shift = canvas.height * 0.42 - player.y;
+        player.y = canvas.height * 0.42;
+        score += Math.round(shift / 4);
+        scoreEl.textContent = score + 'm';
+        if (score > best) {
+          best = score;
+          localStorage.setItem('sh_best', String(best));
+          bestEl.textContent = best + 'm';
+        }
+        for (const p of platforms) p.y += shift;
+        platforms = platforms.filter(p => p.y < canvas.height + 20);
+        let topY = Math.min(...platforms.map(p => p.y));
+        while (topY > -20) {
+          topY -= 64 + Math.random() * 14;
+          platforms.push(makePlatform(topY));
+        }
+      }
+
+      if (player.y > canvas.height + 30) {
+        state = 'OVER';
+        titleEl.textContent = 'Fell Down';
+        descEl.textContent = `Peak altitude: ${score}m. Ready for another climb?`;
+        startBtn.textContent = 'Play Again';
+        overlay.classList.remove('hidden');
+      }
+    }
+
+    function draw() {
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, '#1e293b');
+      grad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (platforms) {
+        for (const p of platforms) {
+          if (p.broken) continue;
+          ctx.fillStyle = p.type === 'boost' ? '#f59e0b' : p.type === 'moving' ? '#38bdf8' : p.type === 'fragile' ? '#94a3b8' : '#10b981';
+          ctx.beginPath();
+          ctx.roundRect(p.x, p.y, p.w, p.h, 6);
+          ctx.fill();
+        }
+      }
+
+      if (player) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.roundRect(player.x, player.y, player.w, player.h, 8);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(player.x + 6, player.y + 8, 5, 5);
+        ctx.fillRect(player.x + 17, player.y + 8, 5, 5);
+      }
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (['arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+      keys[k] = true;
+    });
+    window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+    startBtn.addEventListener('click', startGame);
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
